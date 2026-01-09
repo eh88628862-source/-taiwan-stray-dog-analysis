@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>臺灣遊蕩犬分析</title>
+    <!-- 引入 CSS 與 圖表庫 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; line-height: 1.6; color: #333; max-width: 1000px; margin: 0 auto; padding: 20px; background-color: #f4f4f4; }
+        header { background: #2c3e50; color: white; padding: 20px; text-align: center; border-radius: 8px; margin-bottom: 20px; }
+        .section { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        #map { height: 500px; width: 100%; border-radius: 8px; }
+        .analysis-text { background: #e8f4fd; padding: 15px; border-left: 5px solid #3498db; margin-top: 15px; font-size: 0.95em; }
+        canvas { width: 100% !important; height: auto !important; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>臺灣遊蕩犬分析</h1>
+    <p>作者：林邑函</p>
+</header>
+
+<div class="section">
+    <h2>前言</h2>
+    <p>
+        本網頁旨在透過數據視覺化，呈現 113 年臺灣各縣市遊蕩犬的分布現況，具備重要的社會觀察與政策參考價值。掌握遊蕩犬的數量與人口密度，有助於政府與民間團體理解人犬衝突之潛在熱區，並推動精準的節育與資源配置策略 [1]。本網頁數據完全引用自農業部動物保護資訊網之「113 年各縣市遊蕩犬估計數調查結果」，並結合內政部 112 年 12 月的人口統計資料進行深度分析 [1], [2]。
+    </p>
+</div>
+
+<div class="section">
+    <h2>各縣市遊蕩犬分布地圖</h2>
+    <div id="map"></div>
+    <div class="analysis-text">
+        <strong>關鍵數字分析：</strong><br>
+        113 年全國遊蕩犬估計總數為 141,584 隻 [2]。由地圖可見，總量最高的縣市為<b>臺南市 (19,990 隻)</b> 與<b>嘉義縣 (16,944 隻)</b>，顯示南部地區的遊蕩犬管理壓力相對巨大 [1], [2]。
+    </div>
+</div>
+
+<div class="section">
+    <h2>各縣市每百人遊蕩犬數排序</h2>
+    <canvas id="densityChart"></canvas>
+    <div class="analysis-text">
+        <strong>關鍵數字分析：</strong><br>
+        排除總量後，<b>臺東縣 (4.04)</b> 與<b>嘉義縣 (3.50)</b> 的每百人遊蕩犬比例最高，遠超全國平均 (0.605) [2]。相比之下，<b>臺北市 (0.08)</b> 密度最低，顯示都市化程度與遊蕩犬分布呈負相關 [1], [2]。
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // 原始數據
+    const dogData = [
+        {name: "新北市", count: 9982, density: 0.25, lat: 25.0143, lng: 121.4638},
+        {name: "臺北市", count: 1908, density: 0.08, lat: 25.0330, lng: 121.5654},
+        {name: "臺中市", count: 8542, density: 0.30, lat: 24.1477, lng: 120.6736},
+        {name: "臺南市", count: 19990, density: 1.07, lat: 22.9997, lng: 120.2270},
+        {name: "高雄市", count: 10200, density: 0.37, lat: 22.6273, lng: 120.3014},
+        {name: "桃園市", count: 7893, density: 0.34, lat: 24.9936, lng: 121.3010},
+        {name: "宜蘭縣", count: 1630, density: 0.36, lat: 24.7570, lng: 121.7530},
+        {name: "新竹縣", count: 2396, density: 0.41, lat: 24.8383, lng: 121.0177},
+        {name: "苗栗縣", count: 7403, density: 1.38, lat: 24.5601, lng: 120.8209},
+        {name: "彰化縣", count: 9313, density: 0.75, lat: 24.0518, lng: 120.5161},
+        {name: "南投縣", count: 9644, density: 2.02, lat: 23.9101, lng: 120.6859},
+        {name: "雲林縣", count: 4934, density: 0.75, lat: 23.7092, lng: 120.4313},
+        {name: "嘉義縣", count: 16944, density: 3.50, lat: 23.4518, lng: 120.2559},
+        {name: "屏東縣", count: 10024, density: 1.26, lat: 22.6761, lng: 120.4885},
+        {name: "臺東縣", count: 8551, density: 4.04, lat: 22.7554, lng: 121.1505},
+        {name: "花蓮縣", count: 6983, density: 2.20, lat: 23.9772, lng: 121.6044},
+        {name: "澎湖縣", count: 520, density: 0.48, lat: 23.5711, lng: 119.5793},
+        {name: "基隆市", count: 3112, density: 0.86, lat: 25.1283, lng: 121.7392},
+        {name: "新竹市", count: 516, density: 0.11, lat: 24.8138, lng: 120.9675},
+        {name: "嘉義市", count: 906, density: 0.34, lat: 23.4800, lng: 120.4491},
+        {name: "金門縣", count: 167, density: 0.12, lat: 24.4496, lng: 118.3764},
+        {name: "連江縣", count: 26, density: 0.19, lat: 26.1567, lng: 119.9300}
+    ];
+
+    // 初始化地圖
+    const map = L.map('map').setView([23.6, 121], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    // 根據數量決定顏色
+    function getColor(count) {
+        return count > 15000 ? '#800026' :
+               count > 10000 ? '#BD0026' :
+               count > 5000  ? '#E31A1C' :
+               count > 2000  ? '#FC4E2A' :
+                               '#FEB24C';
+    }
+
+    // 加入地圖標記
+    dogData.forEach(d => {
+        L.circleMarker([d.lat, d.lng], {
+            radius: Math.sqrt(d.count) / 10 + 5,
+            fillColor: getColor(d.count),
+            color: "#000",
+            weight: 1,
+            opacity: 1,
+            fillOpacity: 0.8
+        }).addTo(map)
+        .bindPopup(`<b>${d.name}</b><br>遊蕩犬估計數: ${d.count}<br>每百人遊蕩犬數: ${d.density}`);
+    });
+
+    // 初始化橫條圖 (按密度排序)
+    const sortedData = [...dogData].sort((a, b) => b.density - a.density);
+    const ctx = document.getElementById('densityChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: sortedData.map(d => d.name),
+            datasets: [{
+                label: '每百人遊蕩犬數',
+                data: sortedData.map(d => d.density),
+                backgroundColor: sortedData.map(d => getColor(d.count)),
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const d = sortedData[context.dataIndex];
+                            return ` 密度: ${d.density} | 總數: ${d.count} 隻`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+</body>
+</html>
